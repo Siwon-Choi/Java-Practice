@@ -14,11 +14,11 @@ public class BatSimulator {
 
         // 1) 타격 스타일에 따른 능력치 일시 조정
         if (style == BatStyle.PRECISION) {
-            hitEff *= 1.20;
-            powEff *= 0.80;
+            hitEff *= 1.30;
+            powEff *= 0.70;
         } else if (style == BatStyle.POWER) {
-            hitEff *= 0.80;
-            powEff *= 1.20;
+            hitEff *= 0.70;
+            powEff *= 1.30;
         }
 
         // 2) 안타 확률은 HIT만으로 결정
@@ -31,9 +31,9 @@ public class BatSimulator {
         }
 
         // 3) 안타가 나왔으면: 스피드와 파워로 장타 비중 결정
-        double wHR = powEff * 0.25;                    // 파워가 90이면 홈런 기준점수 18점 -> 홈런이 쉽게 나오게해야한다.
-        double w3B = (powEff * 0.35 + spdEff * 0.65) * 0.10;   // 3루타는 주력 영향이 크게 + 실제 야구에서 잘 안 나온다.
-        double w2B = (powEff * 0.5 + spdEff * 0.5) * 0.4;    // 2루타는 파워+컨택
+        double wHR = powEff * 0.3;                    // 파워가 90이면 홈런 기준점수 18점 -> 홈런이 쉽게 나오게해야한다.
+        double w3B = (powEff * 0.35 + spdEff * 0.65) * 0.15;   // 3루타는 주력 영향이 크게 + 실제 야구에서 잘 안 나온다.
+        double w2B = (powEff * 0.5 + spdEff * 0.5) * 0.5;    // 2루타는 파워+컨택
 
         double is_HR = random.nextDouble(100);
         if (is_HR < wHR) return new HomeRunOutcome();

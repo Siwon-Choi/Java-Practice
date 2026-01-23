@@ -49,7 +49,7 @@ public class Match {
         if (!want) return 0;
 
         // 확률: 타자 주력 기반 (너가 말한 방식)
-        int chance = clamp(batter.getSpd() - 30, 0, 100);
+        int chance = batter.getSpd();
         boolean safe = random.nextInt(100) < chance;
 
         if (safe) System.out.printf("태그업 성공! (확률 %d%%) 3루 주자 득점!%n", chance);
