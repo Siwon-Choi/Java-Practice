@@ -7,7 +7,7 @@ public class BatSimulator {
         this.random = random;
     }
 
-    public BatResult play(Batter batter, BatStyle style) {
+    public BatOutcome play(Batter batter, BatStyle style) {
         double hitEff = batter.getHit();
         double powEff = batter.getPow();
         double spdEff = batter.getSpd();
@@ -27,7 +27,7 @@ public class BatSimulator {
         int roll = random.nextInt(200);
         if (roll >= pHitTotal) {
             // 아웃이면 땅볼/플라이 반반
-            return random.nextBoolean() ? BatResult.GROUND_OUT : BatResult.FLY_OUT;
+            return random.nextBoolean() ? new GroundOutOutcome() : new FlyOutOutcome();
         }
 
         // 3) 안타가 나왔으면: 스피드와 파워로 장타 비중 결정
@@ -36,13 +36,15 @@ public class BatSimulator {
         double w2B = (powEff * 0.5 + spdEff * 0.5) * 0.4;    // 2루타는 파워+컨택
 
         double is_HR = random.nextDouble(100);
-        if (is_HR < wHR) return BatResult.HOME_RUN;
+        if (is_HR < wHR) return new HomeRunOutcome();
 
         double is_3B = random.nextDouble(100);
-        if (is_3B < w3B) return BatResult.TRIPLE;
+        if (is_3B < w3B) return new TripleOutcome();
 
         double is_2B = random.nextDouble(100);
-        if (is_2B < w2B) return BatResult.DOUBLE;
-        return BatResult.SINGLE;
+        if (is_2B < w2B) return new DoubleOutcome();
+        return new SingleOutcome();
     }
 }
+
+

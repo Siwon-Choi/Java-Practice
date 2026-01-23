@@ -1,24 +1,36 @@
-import java.sql.SQLOutput;
 import java.util.Random;
 import java.util.Scanner;
 
-
 public class Match {
-    private Batter batter;
-    private BatSimulator sim;
-    private Scanner sc;
-    private Random random;
+    private final Batter batter;
+    private final BatSimulator sim;
+
+    private final Scanner sc;
+    private final Random random;
+    private final InputHandler input;
+    private final StealSystem stealSystem;
+    private final InningRenderer renderer;
 
     // 점수 관련 변수
     private int myScore = 0;
     private int enemyScore = 0;
 
-    public int getRandom() {
-        int r = random.nextInt(100); // 0~99
+    public Match(Batter batter, BatSimulator sim, Scanner sc, Random random) {
+        this.batter = batter;
+        this.sim = sim;
+        this.sc = sc;
+        this.random = random;
+        this.input = new InputHandler(sc);
+        this.stealSystem = new StealSystem(random, input);
+        this.renderer = new DiamondRenderer();
+    }
 
-        if (r < 40) return 0;          // 40%
-        else if (r < 60) return 1;     // 20%
-        else if (r < 72.5) return 2;
+    // 상대팀 이닝 득점 랜덤(0~8)
+    public int getRandom() {
+        int r = random.nextInt(100);
+        if (r < 50) return 0;
+        else if (r < 70) return 1;
+        else if (r < 80) return 2;
         else if (r < 85) return 3;
         else if (r < 90) return 4;
         else if (r < 94) return 5;
@@ -27,13 +39,31 @@ public class Match {
         else return 8;
     }
 
-    public Match(Batter batter, BatSimulator sim, Scanner sc, Random random) {
-        this.batter = batter;
-        this.sim = sim;
-        this.sc = sc;
-        this.random = random;
+    // 희생플라이(태그업) 처리
+    private int handleSacFlyTagUpIfPossible(InningState state, BatOutcome outcome) {
+        if (!(outcome instanceof FlyOutOutcome)) return 0;
+        if (!state.hasRunner(2)) return 0;
+        if (state.isOver()) return 0;
+
+        boolean want = input.readYesNo("3루 주자 태그업(희생플라이)을 시도하시겠습니까?");
+        if (!want) return 0;
+
+        // 확률: 타자 주력 기반 (너가 말한 방식)
+        int chance = clamp(batter.getSpd() - 30, 0, 100);
+        boolean safe = random.nextInt(100) < chance;
+
+        if (safe) System.out.printf("태그업 성공! (확률 %d%%) 3루 주자 득점!%n", chance);
+        else System.out.printf("태그업 실패! (확률 %d%%) 3루 주자 홈에서 아웃!%n", chance);
+
+        int tagRuns = state.tryTagUpFromThird(safe);
+        if (tagRuns > 0) System.out.println("희생플라이로 득점 +1!");
+
+        return tagRuns;
     }
 
+    private int clamp(int v, int lo, int hi) {
+        return Math.max(lo, Math.min(hi, v));
+    }
 
     // 9이닝 게임
     public void play9Innings() {
@@ -42,63 +72,55 @@ public class Match {
         System.out.println("상대팀 득점: 이닝마다 0~8점 랜덤");
         System.out.println();
 
-        int select = 0;
-        while (true) {
-            System.out.println("초/말 공격을 선택하세요.(1 or 2 입력).");
-            System.out.println("1) 초 공격 선택 2) 말 공격 선택");
-            select = sc.nextInt();
-            if (select == 1) break;
-            if (select == 2) break;
-            System.out.println("잘못 입력하셨습니다. 1과 2 중에서 선택하세요,");
-        }
+        int select = input.readIntInRange(
+                "초/말 공격을 선택하세요.\n1) 초 공격 선택  2) 말 공격 선택",
+                1, 2
+        );
 
-        String s = select==1 ? "초" : "말";
-        String s_enemy = select==1 ? "말" : "초";
+        String s = (select == 1) ? "초" : "말";
+        String sEnemy = (select == 1) ? "말" : "초";
 
         for (int inning = 1; inning <= 9; inning++) {
-
-            System.out.println("----- [" + inning + "회" + s +"] -----");
-
-            if(select == 2) {
+            if (select == 2) {
                 int enemyRuns = getRandom();
                 enemyScore += enemyRuns;
-
-                System.out.printf("[" + inning + "회" + s_enemy + " 공격 종료] 상대방 득점: +%d   |  스코어: 나 %d - %d 상대%n",
-                        inning, enemyRuns, myScore, enemyScore);
+                System.out.printf(
+                        "----- [%d회%s] -----%n[상대방 공격 종료] 상대방 득점:+%d | 스코어: 나 %d - %d 상대%n%n",
+                        inning, sEnemy, enemyRuns, myScore, enemyScore
+                );
             }
 
-            int myRuns = playMyInning(inning);
+            System.out.printf("----- [%d회%s] -----%n", inning, s);
+
+            int myRuns = playMyInning(inning, s);
             myScore += myRuns;
 
-            System.out.printf("[%d회" + s + " 종료] 내 득점: +%d    |  스코어: 나 %d - %d 상대%n",
-                    inning, myRuns, myScore, enemyScore);
+            System.out.printf("[%d회%s 종료] 내 득점:+%d | 스코어: 나 %d - %d 상대%n",
+                    inning, s, myRuns, myScore, enemyScore);
 
-            if(select == 1) {
+            if (select == 1) {
                 int enemyRuns = getRandom();
                 enemyScore += enemyRuns;
-
-                System.out.printf("[" + inning + "회" + s_enemy + " 공격 종료] 상대방 득점: +%d    |  스코어: 나 %d - %d 상대%n"
-                        ,inning, enemyRuns, myScore, enemyScore);
+                System.out.printf(
+                        "----- [%d회%s] -----%n[상대방 공격 종료] 상대방 득점:+%d | 스코어: 나 %d - %d 상대%n%n",
+                        inning, sEnemy, enemyRuns, myScore, enemyScore
+                );
             }
+
             System.out.println();
         }
 
         System.out.println("=== 경기 종료 ===");
         System.out.printf("최종 스코어: 나 %d - %d 상대%n", myScore, enemyScore);
 
-        if (myScore > enemyScore) {
-            System.out.println("결과: 승리");
-        } else if (myScore < enemyScore) {
-            System.out.println("결과: 패배");
-        } else {
-            System.out.println("결과: 무승부");
-        }
+        if (myScore > enemyScore) System.out.println("결과: 승리");
+        else if (myScore < enemyScore) System.out.println("결과: 패배");
+        else System.out.println("결과: 무승부");
     }
 
-    public int playMyInning(int inning) {
-        // 공격 이닝 세팅
+    public int playMyInning(int inning, String half) {
         InningState state = new InningState();
-        int score = 0;
+        int inningScore = 0;
         int pa = 0;
 
         System.out.println();
@@ -106,72 +128,54 @@ public class Match {
         while (!state.isOver()) {
             pa++;
 
-            BatStyle style = readStyle(sc);
-            BatResult result = sim.play(batter, style);
+            while (state.anyRunnerOnBase() && !state.isOver()) {
+                int stealRuns = stealSystem.trySteal(state);
 
-            switch (result) {
-                // 땅볼 -> 아웃카운트 추가만
-                case GROUND_OUT -> {
-                    state.addOut();
-                    System.out.printf("[타석 %d] 땅볼 아웃!  (%s)  아웃:%d  주자:%s  점수:%d%n",
-                            pa, style, state.getOuts(), state.baseString(), score);
-                    System.out.println();
+                if (stealRuns >= 0) {
+                    inningScore += stealRuns;
+                    // 도루 후 베이스 2D 출력
+                    renderer.render(state, inning, half, pa, inningScore, myScore + inningScore);
                 }
-                // 플라이 아웃 -> 아웃카운트 추가만
-                case FLY_OUT -> {
-                    state.addOut();
-                    System.out.printf("[타석 %d] 플라이 아웃!  (%s)  아웃:%d  주자:%s  점수:%d%n",
-                            pa, style, state.getOuts(), state.baseString(), score);
-                    System.out.println();
+                else{
+                    break;
                 }
-                // 1루타
-                case SINGLE -> {
-                    int runs = state.applySingle();
-                    score += runs;
-                    System.out.printf("[타석 %d] 1루타!  (%s)  득점:+%d  아웃:%d  주자:%s  점수:%d%n",
-                            pa, style, runs, state.getOuts(), state.baseString(), score);
-                    System.out.println();
-                }
-                // 2루타
-                case DOUBLE -> {
-                    int runs = state.applyDouble();
-                    score += runs;
-                    System.out.printf("[타석 %d] 2루타!  (%s)  득점:+%d  아웃:%d  주자:%s  점수:%d%n",
-                            pa, style, runs, state.getOuts(), state.baseString(), score);
-                    System.out.println();
-                }
-                // 3루타
-                case TRIPLE -> {
-                    int runs = state.applyTriple();
-                    score += runs;
-                    System.out.printf("[타석 %d] 3루타!  (%s)  득점:+%d  아웃:%d  주자:%s  점수:%d%n",
-                            pa, style, runs, state.getOuts(), state.baseString(), score);
-                    System.out.println();
-                }
-                // 홈런
-                case HOME_RUN -> {
-                    int runs = state.applyHomeRun();
-                    score += runs;
-                    System.out.printf("[타석 %d] 홈런!  (%s)  득점:+%d  아웃:%d  주자:%s  점수:%d%n",
-                            pa, style, runs, state.getOuts(), state.baseString(), score);
-                    System.out.println();
-                }
+            }
+
+
+            if (state.isOver()) break;
+
+            BatStyle style = readStyle();
+            BatOutcome outcome = sim.play(batter, style);
+
+            int runs = outcome.apply(state, batter);
+            inningScore += runs;
+
+            // 타격 직후 출력
+            System.out.printf("[%d회%s-%d타석] %s (%s)%n득점:+%d  아웃:%d%n",
+                    inning, half, pa, outcome.name(), style, runs, state.getOuts());
+            renderer.render(state, inning, half, pa, inningScore, myScore + inningScore);
+
+            // 희생플라이 태그업은 "플라이아웃 적용 후"에 체크
+            int extraRuns = handleSacFlyTagUpIfPossible(state, outcome);
+            if (extraRuns != 0) {
+                inningScore += extraRuns;
+                // 태그업 후 출력
+                renderer.render(state, inning, half, pa, inningScore, myScore + inningScore);
             }
         }
 
-        System.out.println();
-        return score;
+        System.out.printf(">> %d회%s 내 공격 종료! (이닝 득점: %d)%n", inning, half, inningScore);
+        return inningScore;
     }
 
-    private static BatStyle readStyle(Scanner sc) {
-        while (true) {
-            System.out.println("스타일을 선택하세요.(1,2,3 중 선택)");
-            System.out.println("1) 일반 타격, 2) 정밀 타격, 3) 파워 타격");
-            int x = sc.nextInt();
-            if (x == 1) return BatStyle.NORMAL;
-            if (x == 2) return BatStyle.PRECISION;
-            if (x == 3) return BatStyle.POWER;
-            System.out.println("잘못 입력하셨습니다. 1~3 중에서 선택하세요.");
-        }
+    private BatStyle readStyle() {
+        int x = input.readIntInRange(
+                "타격 스타일을 선택하세요.\n1) 일반 타격  2) 정밀 타격  3) 파워 타격",
+                1, 3
+        );
+
+        if (x == 1) return BatStyle.NORMAL;
+        if (x == 2) return BatStyle.PRECISION;
+        return BatStyle.POWER;
     }
 }
